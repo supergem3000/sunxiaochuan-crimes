@@ -6,7 +6,13 @@ on:
     paths:
       - 'index.html'
       - 'assets/**'
+      - 'data/crimes/**'
+      - 'data/manifest.json'
       - '.github/workflows/deploy-pages.yml'
+  workflow_run:
+    workflows:
+      - 生成每日虚构罪证
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -20,15 +26,22 @@ concurrency:
 
 jobs:
   build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: 打包静态页面
+        with:
+          ref: main
+      - name: 打包静态站点
         run: |
           rm -rf _site
-          mkdir -p _site
+          mkdir -p _site/data
           cp index.html _site/
           cp -r assets _site/assets
+          cp data/manifest.json _site/data/manifest.json
+          if [ -d data/crimes ]; then
+            cp -r data/crimes _site/data/crimes
+          fi
           touch _site/.nojekyll
       - uses: actions/upload-pages-artifact@v4
         with:

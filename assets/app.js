@@ -1,21 +1,6 @@
 (() => {
   "use strict";
 
-  const REPO = "supergem3000/sunxiaochuan-crimes";
-  const BRANCH = "main";
-  const IS_LOCAL =
-    location.hostname === "localhost" ||
-    location.hostname === "127.0.0.1" ||
-    location.protocol === "file:";
-
-  const DATA_BASES = IS_LOCAL
-    ? ["./data"]
-    : [
-        `https://cdn.jsdelivr.net/gh/${REPO}@${BRANCH}/data`,
-        `https://fastly.jsdelivr.net/gh/${REPO}@${BRANCH}/data`,
-        `https://raw.githubusercontent.com/${REPO}/${BRANCH}/data`,
-      ];
-
   const INITIAL_DAYS_BATCH = 7;
 
   const root = document.getElementById("crimes-root");
@@ -24,7 +9,6 @@
   const themeBtn = document.getElementById("theme-toggle");
 
   let manifest = null;
-  let activeBase = null;
   let selectedDate = "all";
   let visibleDayCount = INITIAL_DAYS_BATCH;
   const dayCache = new Map();
@@ -45,33 +29,10 @@
     return `${y} 年 ${String(m).padStart(2, "0")} 月 ${String(d).padStart(2, "0")} 日 · ${wk}`;
   }
 
-  async function fetchWithTimeout(url, ms = 6000) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), ms);
-    try {
-      const res = await fetch(url, { signal: controller.signal });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return await res.json();
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-
-  async function fetchDataJson(relPath) {
-    const bases = activeBase
-      ? [activeBase, ...DATA_BASES.filter((b) => b !== activeBase)]
-      : DATA_BASES;
-    let lastErr = null;
-    for (const base of bases) {
-      try {
-        const data = await fetchWithTimeout(`${base}/${relPath}`);
-        activeBase = base;
-        return data;
-      } catch (err) {
-        lastErr = err;
-      }
-    }
-    throw lastErr || new Error("无法获取数据");
+  async function fetchJson(path) {
+    const res = await fetch(path, { cache: "no-cache" });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
   }
 
   function applyTheme(theme) {
@@ -97,7 +58,7 @@
 
   async function loadDay(date) {
     if (dayCache.has(date)) return dayCache.get(date);
-    const raw = await fetchDataJson(`crimes/${date}.json`);
+    const raw = await fetchJson(`./data/crimes/${date}.json`);
     let newerCount = 0;
     for (const d of manifest.days) {
       if (d.date > date) newerCount += d.count;
@@ -260,7 +221,7 @@
   async function init() {
     initTheme();
     try {
-      manifest = await fetchDataJson("manifest.json");
+      manifest = await fetchJson("./data/manifest.json");
       headerMeta.textContent = `共收录 ${manifest.total} 条 · 更新于 ${(manifest.updated_at || "").slice(0, 16)}`;
       renderDateNav();
       await renderList();

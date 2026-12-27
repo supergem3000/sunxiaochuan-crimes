@@ -296,20 +296,6 @@ body {
   color: var(--accent);
 }
 
-/* Footer */
-.footer {
-  margin-top: 48px;
-  padding-top: 16px;
-  border-top: 1px solid var(--border);
-  text-align: center;
-  font-size: 0.78rem;
-  color: var(--ink-muted);
-}
-
-.footer p {
-  margin: 0;
-}
-
 @media (max-width: 540px) {
   .page-shell {
     padding: 16px 14px 48px;
