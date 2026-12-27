@@ -1,0 +1,54 @@
+name: 生成每日虚构罪证
+
+on:
+  schedule:
+    # 北京时间 03:37 起每四小时一次，顺带补齐昨天遗漏的数据。
+    - cron: '37 3,7,11,15,19,23 * * *'
+  workflow_dispatch:
+    inputs:
+      day:
+        description: '北京时间 YYYY-MM-DD，留空处理昨天和今天的新增热搜'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+  copilot-requests: write
+
+concurrency:
+  group: baidu-news
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: 安装 Copilot CLI
+        run: npm install -g @github/copilot@1.0.129
+      - name: 用 Copilot 生成一句话段子
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          DAY: ${{ inputs.day }}
+        run: |
+          if [[ -n "$DAY" ]]; then
+            python scripts/generate_crimes.py --date "$DAY"
+          else
+            python scripts/generate_crimes.py
+          fi
+      - name: 仅提交生成结果
+        run: |
+          shopt -s nullglob
+          files=(data/crimes/????-??-??.json data/processed/????-??-??.json)
+          if (( ${#files[@]} == 0 )); then exit 0; fi
+          git add -- "${files[@]}"
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "生成每日虚构罪证"
+          git push
