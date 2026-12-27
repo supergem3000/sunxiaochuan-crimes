@@ -38,6 +38,12 @@ jobs:
           mkdir -p _site/data
           cp index.html _site/
           cp -r assets _site/assets
+          css_v=$(sha256sum assets/style.css | cut -c1-8)
+          js_v=$(sha256sum assets/app.js | cut -c1-8)
+          sed -i \
+            -e "s|./assets/style.css|./assets/style.css?v=${css_v}|g" \
+            -e "s|./assets/app.js|./assets/app.js?v=${js_v}|g" \
+            _site/index.html
           cp data/manifest.json _site/data/manifest.json
           if [ -d data/crimes ]; then
             cp -r data/crimes _site/data/crimes
