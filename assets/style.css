@@ -450,8 +450,8 @@ body {
   color: var(--accent);
 }
 
-/* Compact original news reference */
-.source-details {
+/* Always-expanded original news reference */
+.source-block {
   margin-top: 14px;
   padding-top: 10px;
   border-top: 1px dashed var(--border);
@@ -459,25 +459,15 @@ body {
   color: var(--ink-muted);
 }
 
-.source-details summary {
+.source-head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  cursor: pointer;
-  list-style: none;
-}
-
-.source-details summary::-webkit-details-marker {
-  display: none;
 }
 
 .source-label {
   color: var(--ink-secondary);
-}
-
-.source-label:hover {
-  color: var(--ink);
 }
 
 .source-link {

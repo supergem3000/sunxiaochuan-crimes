@@ -347,10 +347,12 @@
     card.appendChild(p);
 
     if (item.title) {
-      const details = document.createElement("details");
-      details.className = "source-details";
+      const source = document.createElement("div");
+      source.className = "source-block";
 
-      const summary = document.createElement("summary");
+      const head = document.createElement("div");
+      head.className = "source-head";
+
       const label = document.createElement("span");
       label.className = "source-label";
       label.textContent = `原热搜：${item.title}`;
@@ -361,18 +363,17 @@
       link.target = "_blank";
       link.rel = "noopener noreferrer";
       link.textContent = "查看 ↗";
-      link.addEventListener("click", (e) => e.stopPropagation());
 
-      summary.append(label, link);
-      details.appendChild(summary);
+      head.append(label, link);
+      source.appendChild(head);
 
       if (item.summary) {
         const sumP = document.createElement("p");
         sumP.className = "source-summary";
         sumP.textContent = item.summary;
-        details.appendChild(sumP);
+        source.appendChild(sumP);
       }
-      card.appendChild(details);
+      card.appendChild(source);
     }
 
     return card;
