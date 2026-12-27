@@ -10,6 +10,10 @@ on:
         description: '北京时间 YYYY-MM-DD，留空处理昨天和今天的新增热搜'
         required: false
         type: string
+      retry_empty:
+        description: '仅对指定日期的空结果重新处理'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -34,9 +38,14 @@ jobs:
       - name: 用 Copilot 生成一句话段子
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          RETRY_EMPTY: ${{ inputs.retry_empty }}
           DAY: ${{ inputs.day }}
         run: |
-          if [[ -n "$DAY" ]]; then
+          if [[ "$RETRY_EMPTY" == "true" ]]; then
+            [[ "$DAY" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || exit 1
+            [[ "$(cat "data/crimes/$DAY.json")" == "[]" ]] || exit 1
+            python scripts/generate_crimes.py --date "$DAY" --force
+          elif [[ -n "$DAY" ]]; then
             python scripts/generate_crimes.py --date "$DAY"
           else
             python scripts/generate_crimes.py
