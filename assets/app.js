@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const INITIAL_DAYS_BATCH = 7;
+  const DAYS_PER_BATCH = 5;
   const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
   const CALENDAR_ICON =
     '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">' +
@@ -17,7 +17,11 @@
   let manifest = null;
   let dayCountMap = new Map();
   let selectedDate = "all";
-  let visibleDayCount = INITIAL_DAYS_BATCH;
+  let loadedDayCount = 0;
+  let isLoadingMore = false;
+  let renderToken = 0;
+  let scrollObserver = null;
+  let sentinelEl = null;
   let calOpen = false;
   let calYear = 0;
   let calMonth = 0; // 1-12
@@ -374,55 +378,137 @@
     return card;
   }
 
+  function disconnectObserver() {
+    if (scrollObserver) {
+      scrollObserver.disconnect();
+      scrollObserver = null;
+    }
+    if (sentinelEl) {
+      sentinelEl.remove();
+      sentinelEl = null;
+    }
+  }
+
+  function appendDaySection(day, list) {
+    if (!list.length) return;
+    const section = document.createElement("section");
+    section.className = "day-group";
+
+    const h2 = document.createElement("h2");
+    h2.className = "day-heading";
+    h2.textContent = formatDateZh(day);
+
+    const listEl = document.createElement("div");
+    listEl.className = "crime-list";
+    for (const item of list) {
+      listEl.appendChild(buildCard(item));
+    }
+
+    section.append(h2, listEl);
+    if (sentinelEl && sentinelEl.parentNode === root) {
+      root.insertBefore(section, sentinelEl);
+    } else {
+      root.appendChild(section);
+    }
+  }
+
+  async function loadNextBatch(token) {
+    if (isLoadingMore || token !== renderToken || selectedDate !== "all") return;
+    const slice = manifest.days.slice(loadedDayCount, loadedDayCount + DAYS_PER_BATCH);
+    if (!slice.length) {
+      disconnectObserver();
+      return;
+    }
+
+    isLoadingMore = true;
+    if (sentinelEl) sentinelEl.textContent = "正在翻阅更早卷宗…";
+
+    try {
+      const entries = await Promise.all(slice.map(async (d) => [d.date, await loadDay(d.date)]));
+      if (token !== renderToken) return;
+
+      for (const [day, list] of entries) {
+        appendDaySection(day, list);
+      }
+      loadedDayCount += slice.length;
+
+      if (loadedDayCount >= manifest.days.length) {
+        disconnectObserver();
+      } else if (sentinelEl) {
+        sentinelEl.textContent = "";
+      }
+    } catch (err) {
+      if (token === renderToken && sentinelEl) {
+        sentinelEl.textContent = `加载更早记录失败（${err.message}）`;
+      }
+    } finally {
+      if (token === renderToken) {
+        isLoadingMore = false;
+        if (sentinelEl && loadedDayCount < manifest.days.length) {
+          const rect = sentinelEl.getBoundingClientRect();
+          if (rect.top <= window.innerHeight + 240) {
+            loadNextBatch(token);
+          }
+        }
+      }
+    }
+  }
+
+  function setupInfiniteScroll(token) {
+    disconnectObserver();
+    if (selectedDate !== "all" || loadedDayCount >= manifest.days.length) return;
+
+    sentinelEl = document.createElement("div");
+    sentinelEl.className = "scroll-sentinel";
+    sentinelEl.setAttribute("aria-live", "polite");
+    root.appendChild(sentinelEl);
+
+    if ("IntersectionObserver" in window) {
+      scrollObserver = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((e) => e.isIntersecting)) {
+            loadNextBatch(token);
+          }
+        },
+        { rootMargin: "240px 0px" }
+      );
+      scrollObserver.observe(sentinelEl);
+    }
+  }
+
   async function renderList() {
+    const token = ++renderToken;
+    disconnectObserver();
+    isLoadingMore = false;
+    loadedDayCount = 0;
+
     if (!manifest.days.length) {
       root.innerHTML = `<p class="state-msg">暂时风平浪静，孙笑川还没惹出新事。</p>`;
       return;
     }
 
-    const targetDays =
-      selectedDate === "all"
-        ? manifest.days.slice(0, visibleDayCount).map((d) => d.date)
-        : [selectedDate];
-
-    let dayEntries;
-    try {
-      dayEntries = await Promise.all(targetDays.map(async (d) => [d, await loadDay(d)]));
-    } catch (err) {
-      root.innerHTML = `<p class="state-msg">读取卷宗失败（${err.message}）</p>`;
+    if (selectedDate !== "all") {
+      try {
+        const list = await loadDay(selectedDate);
+        if (token !== renderToken) return;
+        root.innerHTML = "";
+        appendDaySection(selectedDate, list);
+      } catch (err) {
+        if (token === renderToken) {
+          root.innerHTML = `<p class="state-msg">读取卷宗失败（${err.message}）</p>`;
+        }
+      }
       return;
     }
 
     root.innerHTML = "";
-    for (const [day, list] of dayEntries) {
-      if (!list.length) continue;
-      const section = document.createElement("section");
-      section.className = "day-group";
-
-      const h2 = document.createElement("h2");
-      h2.className = "day-heading";
-      h2.textContent = formatDateZh(day);
-
-      const listEl = document.createElement("div");
-      listEl.className = "crime-list";
-      for (const item of list) {
-        listEl.appendChild(buildCard(item));
+    setupInfiniteScroll(token);
+    await loadNextBatch(token);
+    if (token === renderToken && sentinelEl && loadedDayCount < manifest.days.length) {
+      const rect = sentinelEl.getBoundingClientRect();
+      if (rect.top <= window.innerHeight + 240) {
+        loadNextBatch(token);
       }
-
-      section.append(h2, listEl);
-      root.appendChild(section);
-    }
-
-    if (selectedDate === "all" && visibleDayCount < manifest.days.length) {
-      const moreBtn = document.createElement("button");
-      moreBtn.type = "button";
-      moreBtn.className = "load-more-btn";
-      moreBtn.textContent = `加载更早记录（余 ${manifest.days.length - visibleDayCount} 天）`;
-      moreBtn.addEventListener("click", () => {
-        visibleDayCount += INITIAL_DAYS_BATCH;
-        renderList();
-      });
-      root.appendChild(moreBtn);
     }
   }
 
