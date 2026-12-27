@@ -1,14 +1,33 @@
 (() => {
   "use strict";
 
+  const REPO = "supergem3000/sunxiaochuan-crimes";
+  const BRANCH = "main";
+  const IS_LOCAL =
+    location.hostname === "localhost" ||
+    location.hostname === "127.0.0.1" ||
+    location.protocol === "file:";
+
+  const DATA_BASES = IS_LOCAL
+    ? ["./data"]
+    : [
+        `https://cdn.jsdelivr.net/gh/${REPO}@${BRANCH}/data`,
+        `https://fastly.jsdelivr.net/gh/${REPO}@${BRANCH}/data`,
+        `https://raw.githubusercontent.com/${REPO}/${BRANCH}/data`,
+      ];
+
+  const INITIAL_DAYS_BATCH = 7;
+
   const root = document.getElementById("crimes-root");
   const dateNav = document.getElementById("date-nav");
   const headerMeta = document.getElementById("header-meta");
   const themeBtn = document.getElementById("theme-toggle");
 
   let manifest = null;
+  let activeBase = null;
   let selectedDate = "all";
-  const cache = new Map();
+  let visibleDayCount = INITIAL_DAYS_BATCH;
+  const dayCache = new Map();
 
   function safeUrl(raw) {
     try {
@@ -26,10 +45,33 @@
     return `${y} 年 ${String(m).padStart(2, "0")} 月 ${String(d).padStart(2, "0")} 日 · ${wk}`;
   }
 
-  async function fetchJson(path) {
-    const res = await fetch(path, { cache: "no-cache" });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return res.json();
+  async function fetchWithTimeout(url, ms = 6000) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), ms);
+    try {
+      const res = await fetch(url, { signal: controller.signal });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return await res.json();
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function fetchDataJson(relPath) {
+    const bases = activeBase
+      ? [activeBase, ...DATA_BASES.filter((b) => b !== activeBase)]
+      : DATA_BASES;
+    let lastErr = null;
+    for (const base of bases) {
+      try {
+        const data = await fetchWithTimeout(`${base}/${relPath}`);
+        activeBase = base;
+        return data;
+      } catch (err) {
+        lastErr = err;
+      }
+    }
+    throw lastErr || new Error("无法获取数据");
   }
 
   function applyTheme(theme) {
@@ -54,22 +96,20 @@
   }
 
   async function loadDay(date) {
-    if (cache.has(date)) return cache.get(date);
-    const info = manifest.days.find((d) => d.date === date);
-    const fromRecent = manifest.recent_crimes.filter((c) => c.date === date);
-    if (info && fromRecent.length === info.count) {
-      cache.set(date, fromRecent);
-      return fromRecent;
-    }
-    const raw = await fetchJson(`./data/crimes/${date}.json`);
-    let newer = 0;
+    if (dayCache.has(date)) return dayCache.get(date);
+    const raw = await fetchDataJson(`crimes/${date}.json`);
+    let newerCount = 0;
     for (const d of manifest.days) {
-      if (d.date > date) newer += d.count;
+      if (d.date > date) newerCount += d.count;
     }
     const items = raw
-      .map((item, i) => ({ ...item, date, no: manifest.total - newer - (raw.length - 1 - i) }))
+      .map((item, i) => ({
+        ...item,
+        date,
+        no: manifest.total - newerCount - (raw.length - 1 - i),
+      }))
       .reverse();
-    cache.set(date, items);
+    dayCache.set(date, items);
     return items;
   }
 
@@ -166,27 +206,27 @@
   }
 
   async function renderList() {
-    let items = [];
+    if (!manifest.days.length) {
+      root.innerHTML = `<p class="state-msg">暂时风平浪静，孙笑川还没惹出新事。</p>`;
+      return;
+    }
+
+    const targetDays =
+      selectedDate === "all"
+        ? manifest.days.slice(0, visibleDayCount).map((d) => d.date)
+        : [selectedDate];
+
+    let dayEntries;
     try {
-      items = selectedDate === "all" ? manifest.recent_crimes : await loadDay(selectedDate);
+      dayEntries = await Promise.all(targetDays.map(async (d) => [d, await loadDay(d)]));
     } catch (err) {
       root.innerHTML = `<p class="state-msg">读取卷宗失败（${err.message}）</p>`;
       return;
     }
 
     root.innerHTML = "";
-    if (!items.length) {
-      root.innerHTML = `<p class="state-msg">暂时风平浪静，孙笑川还没惹出新事。</p>`;
-      return;
-    }
-
-    const groups = new Map();
-    for (const item of items) {
-      if (!groups.has(item.date)) groups.set(item.date, []);
-      groups.get(item.date).push(item);
-    }
-
-    for (const [day, list] of groups.entries()) {
+    for (const [day, list] of dayEntries) {
+      if (!list.length) continue;
       const section = document.createElement("section");
       section.className = "day-group";
 
@@ -203,12 +243,24 @@
       section.append(h2, listEl);
       root.appendChild(section);
     }
+
+    if (selectedDate === "all" && visibleDayCount < manifest.days.length) {
+      const moreBtn = document.createElement("button");
+      moreBtn.type = "button";
+      moreBtn.className = "load-more-btn";
+      moreBtn.textContent = `加载更早记录（余 ${manifest.days.length - visibleDayCount} 天）`;
+      moreBtn.addEventListener("click", () => {
+        visibleDayCount += INITIAL_DAYS_BATCH;
+        renderList();
+      });
+      root.appendChild(moreBtn);
+    }
   }
 
   async function init() {
     initTheme();
     try {
-      manifest = await fetchJson("./data/manifest.json");
+      manifest = await fetchDataJson("manifest.json");
       headerMeta.textContent = `共收录 ${manifest.total} 条 · 更新于 ${(manifest.updated_at || "").slice(0, 16)}`;
       renderDateNav();
       await renderList();

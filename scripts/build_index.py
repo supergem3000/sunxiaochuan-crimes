@@ -1,4 +1,4 @@
-"""Build data/manifest.json from data/crimes/*.json for the 《川罪录》 page."""
+"""Build lightweight data/manifest.json index from data/crimes/*.json."""
 import json
 import re
 import sys
@@ -9,7 +9,6 @@ from fetch_news import TZ, save
 
 DATA_DIR = Path(__file__).resolve().parents[1] / "data"
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-RECENT_LIMIT = 150
 
 
 def build_manifest(data_dir: Path = DATA_DIR) -> dict:
@@ -25,39 +24,22 @@ def build_manifest(data_dir: Path = DATA_DIR) -> dict:
     )
 
     days = []
-    recent_crimes = []
     total = 0
+    latest_time = ""
 
     for path in day_files:
         rows = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(rows, list) or not rows:
             continue
-        day = path.stem
         total += len(rows)
-        days.append({"date": day, "count": len(rows)})
-        for idx in range(len(rows) - 1, -1, -1):
-            if len(recent_crimes) < RECENT_LIMIT:
-                item = rows[idx]
-                recent_crimes.append(
-                    {
-                        "date": day,
-                        "title": item.get("title", ""),
-                        "summary": item.get("summary", ""),
-                        "url": item.get("url", ""),
-                        "time": item.get("time", ""),
-                        "crime": item.get("crime", ""),
-                    }
-                )
+        days.append({"date": path.stem, "count": len(rows)})
+        if not latest_time:
+            latest_time = max((r.get("time", "") for r in rows if isinstance(r, dict)), default="")
 
-    for i, item in enumerate(recent_crimes):
-        item["no"] = total - i
-
-    latest_time = max((c["time"] for c in recent_crimes if c["time"]), default="")
     return {
         "updated_at": latest_time or datetime.now(TZ).strftime("%Y-%m-%d %H:%M:%S"),
         "total": total,
         "days": days,
-        "recent_crimes": recent_crimes,
     }
 
 
