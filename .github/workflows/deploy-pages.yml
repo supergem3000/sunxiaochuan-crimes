@@ -1,0 +1,63 @@
+name: 部署《川罪录》展示页
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'assets/**'
+      - 'data/crimes/**'
+      - 'data/manifest.json'
+      - 'scripts/build_index.py'
+      - '.github/workflows/deploy-pages.yml'
+  workflow_run:
+    workflows:
+      - 生成每日虚构罪证
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: 构建索引并打包静态站点
+        run: |
+          python scripts/build_index.py
+          rm -rf _site
+          mkdir -p _site/data
+          cp index.html _site/
+          cp -r assets _site/assets
+          cp data/manifest.json _site/data/manifest.json
+          if [ -d data/crimes ]; then
+            cp -r data/crimes _site/data/crimes
+          fi
+          touch _site/.nojekyll
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,302 @@
+:root {
+  --bg: #f5f0e6;
+  --surface: #fcf9f2;
+  --surface-soft: #f2ece0;
+  --ink: #1b1917;
+  --ink-secondary: #524c44;
+  --ink-muted: #82796e;
+  --border: #dcd2c0;
+  --border-strong: #2b2621;
+  --accent: #b22222;
+  --accent-soft: rgba(178, 34, 34, 0.08);
+  --font-serif: "Noto Serif SC", "Songti SC", "STSong", "SimSun", Georgia, serif;
+  --font-sans: "Noto Sans SC", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+[data-theme="dark"] {
+  --bg: #141210;
+  --surface: #1d1a17;
+  --surface-soft: #171412;
+  --ink: #f1ebe0;
+  --ink-secondary: #c4bab0;
+  --ink-muted: #8b8175;
+  --border: #322c26;
+  --border-strong: #cfc3af;
+  --accent: #e05252;
+  --accent-soft: rgba(224, 82, 82, 0.14);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  line-height: 1.7;
+  -webkit-font-smoothing: antialiased;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.page-shell {
+  max-width: 780px;
+  margin: 0 auto;
+  padding: 24px 20px 64px;
+}
+
+/* Header */
+.top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+  padding-bottom: 10px;
+}
+
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.text-btn,
+.text-link {
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--ink-muted);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.text-btn:hover,
+.text-link:hover {
+  color: var(--accent);
+}
+
+.rule-double {
+  height: 5px;
+  border-top: 2px solid var(--border-strong);
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.rule-single {
+  height: 1px;
+  background: var(--border);
+}
+
+.masthead-body {
+  text-align: center;
+  padding: 28px 0 24px;
+}
+
+.title-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.site-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: clamp(2.2rem, 6vw, 3.2rem);
+  font-weight: 900;
+  letter-spacing: 0.22em;
+  padding-left: 0.22em;
+  line-height: 1.1;
+}
+
+.seal-stamp {
+  display: inline-flex;
+  color: var(--accent);
+  transform: rotate(-7deg);
+  font-family: var(--font-serif);
+  user-select: none;
+}
+
+.site-subtitle {
+  margin: 10px 0 0;
+  font-size: 0.94rem;
+  color: var(--ink-secondary);
+  letter-spacing: 0.04em;
+}
+
+/* Optional Date Nav (only shown when > 1 day exists) */
+.date-nav {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 16px 0 4px;
+}
+
+.date-chip {
+  padding: 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  background: var(--surface);
+  color: var(--ink-secondary);
+  font-size: 0.8rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.date-chip.is-active {
+  background: var(--ink);
+  color: var(--surface);
+  border-color: var(--ink);
+}
+
+/* Main List */
+.crimes-root {
+  padding-top: 28px;
+}
+
+.state-msg {
+  text-align: center;
+  padding: 56px 0;
+  color: var(--ink-muted);
+  font-size: 0.92rem;
+}
+
+.day-group {
+  margin-bottom: 36px;
+}
+
+.day-heading {
+  margin: 0 0 16px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+  font-family: var(--font-serif);
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--ink-secondary);
+  letter-spacing: 0.05em;
+}
+
+.crime-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.crime-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 3.5px solid var(--accent);
+  border-radius: 3px;
+  padding: 20px 22px 16px;
+}
+
+.crime-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+}
+
+.crime-no {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.crime-time {
+  color: var(--ink-muted);
+}
+
+.crime-text {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: clamp(1.18rem, 2.5vw, 1.42rem);
+  font-weight: 700;
+  line-height: 1.7;
+  color: var(--ink);
+}
+
+.culprit {
+  color: var(--accent);
+}
+
+/* Compact original news reference */
+.source-details {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
+  font-size: 0.82rem;
+  color: var(--ink-muted);
+}
+
+.source-details summary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.source-details summary::-webkit-details-marker {
+  display: none;
+}
+
+.source-label {
+  color: var(--ink-secondary);
+}
+
+.source-label:hover {
+  color: var(--ink);
+}
+
+.source-link {
+  color: var(--ink-muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.source-link:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.source-summary {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  background: var(--surface-soft);
+  border-radius: 3px;
+  color: var(--ink-secondary);
+  line-height: 1.65;
+}
+
+/* Footer */
+.footer {
+  margin-top: 48px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  text-align: center;
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+}
+
+.footer p {
+  margin: 0;
+}
+
+@media (max-width: 540px) {
+  .page-shell {
+    padding: 16px 14px 48px;
+  }
+  .crime-card {
+    padding: 16px 16px 14px;
+  }
+}
